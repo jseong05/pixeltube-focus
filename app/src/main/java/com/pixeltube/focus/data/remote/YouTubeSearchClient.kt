@@ -18,6 +18,7 @@ import javax.inject.Singleton
 
 /**
  * Lightweight zero-API-key YouTube search client parsing public ytInitialData JSON.
+ * Handles both raw JSON objects and JS-escaped single-quoted strings ('\x7b\x22...').
  * Extracts real channelId (UC...) so users can subscribe with one tap from search results.
  */
 @Singleton
@@ -63,41 +64,91 @@ class YouTubeSearchClient @Inject constructor(
                 val url = "https://www.youtube.com/results?search_query=$encoded"
                 val request = Request.Builder()
                     .url(url)
+                    // Desktop UA returns raw ytInitialData JSON with videoRenderer nodes reliably.
                     .header(
                         "User-Agent",
-                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
                     )
-                    .header("Accept-Language", "ko-KR,ko;q=0.9,en;q=0.8")
+                    .header("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7")
+                    .header("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+417")
                     .build()
 
                 okHttpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) error("검색 HTTP ${response.code}")
                     val html = response.body?.string().orEmpty()
-                    val jsonText = extractYtInitialData(html)
+                    val rawJson = extractYtInitialData(html)
                         ?: error("검색 결과를 파싱할 수 없었어. 잠시 후 다시 시도해줘.")
-                    parseSearchResults(jsonText, limit)
+                    parseSearchResults(rawJson, limit)
                 }
             }
         }
 
-    private fun extractYtInitialData(html: String): String? {
+    internal fun extractYtInitialData(html: String): String? {
         val markers = listOf(
             "var ytInitialData = ",
-            "window[\"ytInitialData\"] = "
+            "window[\"ytInitialData\"] = ",
+            "ytInitialData = "
         )
         for (marker in markers) {
             val startIdx = html.indexOf(marker)
             if (startIdx == -1) continue
-            val jsonStart = startIdx + marker.length
-            val endIdx = html.indexOf(";</script>", jsonStart)
-            if (endIdx > jsonStart) {
-                return html.substring(jsonStart, endIdx).trim()
+            val valueStart = startIdx + marker.length
+            val endIdx = html.indexOf(";</script>", valueStart)
+            if (endIdx <= valueStart) continue
+            val raw = html.substring(valueStart, endIdx).trim()
+
+            // Mobile YouTube wraps ytInitialData in a JS single-quoted hex-escaped string: '\x7b\x22...'
+            if (raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2) {
+                return decodeJsString(raw.substring(1, raw.length - 1))
+            }
+            if (raw.startsWith("{")) {
+                return raw
             }
         }
         return null
     }
 
-    private fun parseSearchResults(jsonText: String, limit: Int): List<VideoItem> {
+    internal fun decodeJsString(input: String): String {
+        val out = StringBuilder(input.length)
+        var i = 0
+        while (i < input.length) {
+            val c = input[i]
+            if (c == '\\' && i + 1 < input.length) {
+                val next = input[i + 1]
+                when (next) {
+                    'x' -> if (i + 3 < input.length) {
+                        val hex = input.substring(i + 2, i + 4)
+                        val code = hex.toIntOrNull(16)
+                        if (code != null) {
+                            out.append(code.toChar())
+                            i += 4
+                            continue
+                        }
+                    }
+                    'u' -> if (i + 5 < input.length) {
+                        val hex = input.substring(i + 2, i + 6)
+                        val code = hex.toIntOrNull(16)
+                        if (code != null) {
+                            out.append(code.toChar())
+                            i += 6
+                            continue
+                        }
+                    }
+                    'n' -> { out.append('\n'); i += 2; continue }
+                    'r' -> { out.append('\r'); i += 2; continue }
+                    't' -> { out.append('\t'); i += 2; continue }
+                    '\'' -> { out.append('\''); i += 2; continue }
+                    '"' -> { out.append('"'); i += 2; continue }
+                    '\\' -> { out.append('\\'); i += 2; continue }
+                }
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
+    internal fun parseSearchResults(jsonText: String, limit: Int): List<VideoItem> {
         val root = json.parseToJsonElement(jsonText)
         val results = mutableListOf<VideoItem>()
         val seenIds = mutableSetOf<String>()
