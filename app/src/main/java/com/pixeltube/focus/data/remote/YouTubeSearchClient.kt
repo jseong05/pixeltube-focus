@@ -18,7 +18,7 @@ import javax.inject.Singleton
 
 /**
  * Lightweight zero-API-key YouTube search client parsing public ytInitialData JSON.
- * Also extracts video IDs from pasted youtube.com / youtu.be URLs.
+ * Extracts real channelId (UC...) so users can subscribe with one tap from search results.
  */
 @Singleton
 class YouTubeSearchClient @Inject constructor(
@@ -39,7 +39,7 @@ class YouTubeSearchClient @Inject constructor(
         return patterns.firstNotNullOfOrNull { it.find(trimmed)?.groupValues?.getOrNull(1) }
     }
 
-    suspend fun search(query: String, limit: Int = 15): Result<List<VideoItem>> =
+    suspend fun search(query: String, limit: Int = 20): Result<List<VideoItem>> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val trimmed = query.trim()
@@ -50,7 +50,7 @@ class YouTubeSearchClient @Inject constructor(
                     return@runCatching listOf(
                         VideoItem(
                             videoId = directId,
-                            channelId = "direct",
+                            channelId = "",
                             channelTitle = "직접 입력한 영상",
                             title = "YouTube 영상 ($directId)",
                             thumbnailUrl = "https://i.ytimg.com/vi/$directId/hqdefault.jpg",
@@ -114,6 +114,9 @@ class YouTubeSearchClient @Inject constructor(
                             val channel = renderer["ownerText"]?.let { readRunsOrSimpleText(it) }
                                 ?: renderer["longBylineText"]?.let { readRunsOrSimpleText(it) }
                                 ?: "YouTube"
+                            val channelId = extractBrowseId(renderer["ownerText"])
+                                ?: extractBrowseId(renderer["longBylineText"])
+                                ?: ""
                             val lengthText = renderer["lengthText"]?.let { readRunsOrSimpleText(it) }.orEmpty()
                             val durationSec = parseDurationText(lengthText)
                             val thumb = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
@@ -121,7 +124,7 @@ class YouTubeSearchClient @Inject constructor(
                                 results.add(
                                     VideoItem(
                                         videoId = videoId,
-                                        channelId = "search",
+                                        channelId = channelId,
                                         channelTitle = channel,
                                         title = title,
                                         thumbnailUrl = thumb,
@@ -143,6 +146,20 @@ class YouTubeSearchClient @Inject constructor(
 
         walk(root)
         return results
+    }
+
+    private fun extractBrowseId(ownerText: JsonElement?): String? {
+        val obj = ownerText as? JsonObject ?: return null
+        val runs = obj["runs"] as? JsonArray ?: return null
+        val firstRun = runs.firstOrNull() as? JsonObject ?: return null
+        val browseId = firstRun["navigationEndpoint"]
+            ?.let { it as? JsonObject }
+            ?.get("browseEndpoint")
+            ?.let { it as? JsonObject }
+            ?.get("browseId")
+            ?.jsonPrimitive
+            ?.content
+        return browseId?.takeIf { it.startsWith("UC") }
     }
 
     private fun readRunsOrSimpleText(element: JsonElement): String {

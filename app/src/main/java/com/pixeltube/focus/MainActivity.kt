@@ -148,6 +148,7 @@ private fun MainAppShell(
                     onClearSearch = viewModel::clearSearch,
                     onRefreshRss = viewModel::refreshRss,
                     onAddChannel = viewModel::addChannel,
+                    onSubscribeFromSearch = viewModel::subscribeFromSearch,
                     onPlayVideo = { video ->
                         viewModel.playVideo(video)
                         navController.navigate(Routes.STUDY) { launchSingleTop = true }

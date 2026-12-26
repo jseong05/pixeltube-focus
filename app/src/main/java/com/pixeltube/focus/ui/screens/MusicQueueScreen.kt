@@ -211,29 +211,30 @@ fun MusicQueueScreen(
             PixelCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(16.dp),
+                shadowOffset = 2.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "MUSIC / QUEUE",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "홈에서 영상 카드의 '큐 추가'를 누르면 여기 재생 목록이 쌓여.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = "• 이전/다음 곡 · 셔플 · 전체/1곡 반복 지원\n• SponsorBlock으로 인트로·스폰서 자동 스킵\n• 슬립 타이머(15m/30m) & PiP 모드 지원",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "MUSIC / QUEUE",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "홈에서 '큐 추가'를 누르면 바로 재생 목록이 채워져요.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Button(onClick = onGoHome) {
-                        Text("홈에서 곡 추가하기")
+                        Text("곡 담기")
                     }
                 }
             }

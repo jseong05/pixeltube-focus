@@ -40,6 +40,7 @@ data class FocusHomeUiState(
     val isSearchMode: Boolean = false,
     val isSearching: Boolean = false,
     val searchResults: List<VideoItem> = emptyList(),
+    val subscribedChannelIds: Set<String> = emptySet(),
     val videos: List<VideoItem> = emptyList(),
     val isRefreshing: Boolean = false,
     val statusMessage: String? = null,
@@ -85,44 +86,62 @@ class MainViewModel @Inject constructor(
         val query: String,
         val active: Boolean,
         val loading: Boolean,
-        val results: List<VideoItem>
+        val results: List<VideoItem>,
+        val subscribedIds: Set<String>
     )
+
+    private val subscribedIdsFlow = feedRepository.observeSubscriptions()
+        .map { list -> list.map { it.channelId }.toSet() }
 
     private val searchSliceFlow = combine(
         searchQuery,
         isSearchMode,
         isSearching,
-        searchResults
-    ) { q, active, loading, results ->
-        SearchUiSlice(q, active, loading, results)
+        searchResults,
+        subscribedIdsFlow
+    ) { q, active, loading, results, subscribed ->
+        SearchUiSlice(q, active, loading, results, subscribed)
     }
 
-    val homeState: StateFlow<FocusHomeUiState> = combine(
+    private data class FeedUiSlice(
+        val groups: List<ChannelGroup>,
+        val selectedGroupId: String?,
+        val hideShorts: Boolean,
+        val unwatchedOnly: Boolean,
+        val videos: List<VideoItem>
+    )
+
+    private val feedSliceFlow = combine(
         feedRepository.observeGroups(),
         selectedGroupId,
         hideShorts,
         unwatchedOnly,
-        videosFlow,
+        videosFlow
+    ) { groups, group, noShorts, unwatched, videos ->
+        FeedUiSlice(groups, group, noShorts, unwatched, videos)
+    }
+
+    val homeState: StateFlow<FocusHomeUiState> = combine(
+        feedSliceFlow,
         isRefreshing,
         statusMessage,
         authRepository.accountLabel,
         searchSliceFlow
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val search = values[8] as SearchUiSlice
+    ) { feed, refreshing, status, account, search ->
         FocusHomeUiState(
-            groups = values[0] as List<ChannelGroup>,
-            selectedGroupId = values[1] as String?,
-            hideShorts = values[2] as Boolean,
-            unwatchedOnly = values[3] as Boolean,
-            videos = values[4] as List<VideoItem>,
-            isRefreshing = values[5] as Boolean,
-            statusMessage = values[6] as String?,
-            accountLabel = (values[7] as String?) ?: "로컬 모드",
+            groups = feed.groups,
+            selectedGroupId = feed.selectedGroupId,
+            hideShorts = feed.hideShorts,
+            unwatchedOnly = feed.unwatchedOnly,
+            videos = feed.videos,
+            isRefreshing = refreshing,
+            statusMessage = status,
+            accountLabel = account ?: "로컬 모드",
             searchQuery = search.query,
             isSearchMode = search.active,
             isSearching = search.loading,
-            searchResults = search.results
+            searchResults = search.results,
+            subscribedChannelIds = search.subscribedIds
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusHomeUiState())
 
@@ -146,6 +165,8 @@ class MainViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             feedRepository.seedDefaultsIfEmpty()
+            // Automatically fetch real YouTube RSS uploads on launch so users never get stuck on sample data!
+            refreshRss()
         }
     }
 
@@ -234,7 +255,21 @@ class MainViewModel @Inject constructor(
         if (channelId.isBlank()) return
         viewModelScope.launch {
             feedRepository.addChannel(channelId, title, groupId)
-            statusMessage.value = "채널 추가됨. 새로고침해서 RSS 받아와!"
+            statusMessage.value = "채널 추가됨! RSS 자동 동기화 중..."
+            refreshRss()
+        }
+    }
+
+    fun subscribeFromSearch(video: VideoItem) {
+        if (!video.channelId.startsWith("UC")) {
+            statusMessage.value = "이 결과는 채널 ID를 찾을 수 없어요."
+            return
+        }
+        val targetGroup = selectedGroupId.value ?: homeState.value.groups.firstOrNull()?.id
+        viewModelScope.launch {
+            feedRepository.addChannel(video.channelId, video.channelTitle, targetGroup)
+            statusMessage.value = "'${video.channelTitle}' 구독 완료! 최신 영상 불러오는 중..."
+            refreshRss()
         }
     }
 

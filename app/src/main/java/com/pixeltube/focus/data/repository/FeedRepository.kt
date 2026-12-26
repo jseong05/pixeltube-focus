@@ -108,43 +108,7 @@ class FeedRepository @Inject constructor(
                 )
             )
         }
-        if (videoDao.count() == 0) {
-            val now = System.currentTimeMillis()
-            videoDao.insertIgnoreAll(
-                listOf(
-                    VideoEntity(
-                        videoId = "jfKfPfyJRdk",
-                        channelId = "UCSJ4gkVC6NrvII8umztf0Ow",
-                        channelTitle = "Lofi Girl",
-                        title = "lofi hip hop radio - beats to relax/study to",
-                        thumbnailUrl = "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
-                        publishedAtMillis = now - 3_600_000L,
-                        durationSec = 0,
-                        isShort = false
-                    ),
-                    VideoEntity(
-                        videoId = "M7lc1UVf-VE",
-                        channelId = "UC_x5XG1OV2P6uZZ5FSM9Ttw",
-                        channelTitle = "Google for Developers",
-                        title = "YouTube IFrame Player API Demo (Study/Player Test)",
-                        thumbnailUrl = "https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg",
-                        publishedAtMillis = now - 7_200_000L,
-                        durationSec = 1320,
-                        isShort = false
-                    ),
-                    VideoEntity(
-                        videoId = "aqz-KE-bpKQ",
-                        channelId = "UCVHFbqXqoYvEWM1Ddxl0QDg",
-                        channelTitle = "Android Developers",
-                        title = "Sample Focus Video #shorts",
-                        thumbnailUrl = "https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg",
-                        publishedAtMillis = now - 10_800_000L,
-                        durationSec = 45,
-                        isShort = true
-                    )
-                )
-            )
-        }
+        // Intentionally do NOT seed fake sample videos — real uploads are fetched automatically via RSS on startup.
     }
 
     /**

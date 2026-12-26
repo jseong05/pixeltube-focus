@@ -23,22 +23,22 @@ enum class AppThemeMode(val label: String) {
 private val PixelDarkColors = darkColorScheme(
     primary = Color(0xFF7CF0A8),
     onPrimary = Color(0xFF0A2917),
-    primaryContainer = Color(0xFF1A3A28),
+    primaryContainer = Color(0xFF1F382B),
     onPrimaryContainer = Color(0xFFB5F8CE),
     secondary = Color(0xFFFFD166),
     onSecondary = Color(0xFF2B2100),
-    secondaryContainer = Color(0xFF263B2F),
-    onSecondaryContainer = Color(0xFFB5F8CE),
-    background = Color(0xFF101318),
-    onBackground = Color(0xFFEDF1F7),
-    surface = Color(0xFF171C24),
-    onSurface = Color(0xFFEDF1F7),
-    surfaceVariant = Color(0xFF222936),
-    onSurfaceVariant = Color(0xFFAAB4C4),
-    surfaceContainer = Color(0xFF171C24),
-    surfaceContainerHigh = Color(0xFF1E242E),
-    surfaceContainerLow = Color(0xFF13171E),
-    outline = Color(0xFF3E4B63)
+    secondaryContainer = Color(0xFF25322C),
+    onSecondaryContainer = Color(0xFFD5F5E1),
+    background = Color(0xFF14181F),
+    onBackground = Color(0xFFE4E9F1),
+    surface = Color(0xFF1B2029),
+    onSurface = Color(0xFFE4E9F1),
+    surfaceVariant = Color(0xFF252C38),
+    onSurfaceVariant = Color(0xFFA0AAB8),
+    surfaceContainer = Color(0xFF191E26),
+    surfaceContainerHigh = Color(0xFF222833),
+    surfaceContainerLow = Color(0xFF161A22),
+    outline = Color(0xFF333D4E)
 )
 
 private val PixelLightColors = lightColorScheme(

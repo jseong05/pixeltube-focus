@@ -290,9 +290,14 @@ fun StudyScreen(
 
 @Composable
 private fun ExampleNoteCard(time: String, text: String) {
-    PixelCard(
+    androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth(),
-        shadowOffset = 2.dp
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+        )
     ) {
         Row(
             modifier = Modifier
@@ -301,8 +306,8 @@ private fun ExampleNoteCard(time: String, text: String) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             PixelBadge(
-                text = time,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                text = "예시 · $time",
+                containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.width(10.dp))

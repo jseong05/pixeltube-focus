@@ -72,6 +72,7 @@ fun FocusHomeScreen(
     onClearSearch: () -> Unit,
     onRefreshRss: () -> Unit,
     onAddChannel: (channelId: String, title: String, groupId: String?) -> Unit,
+    onSubscribeFromSearch: (VideoItem) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onEnqueue: (VideoItem) -> Unit,
     onToggleWatched: (VideoItem) -> Unit,
@@ -257,6 +258,9 @@ fun FocusHomeScreen(
                 items(itemsToShow, key = { it.videoId }) { video ->
                     VideoFeedCard(
                         video = video,
+                        isSearchResult = state.isSearchMode,
+                        isSubscribed = video.channelId in state.subscribedChannelIds,
+                        onSubscribe = { onSubscribeFromSearch(video) },
                         onPlay = { onPlayVideo(video) },
                         onEnqueue = { onEnqueue(video) },
                         onToggleWatched = { onToggleWatched(video) }
@@ -281,6 +285,9 @@ fun FocusHomeScreen(
 @Composable
 private fun VideoFeedCard(
     video: VideoItem,
+    isSearchResult: Boolean,
+    isSubscribed: Boolean,
+    onSubscribe: () -> Unit,
     onPlay: () -> Unit,
     onEnqueue: () -> Unit,
     onToggleWatched: () -> Unit
@@ -366,8 +373,10 @@ private fun VideoFeedCard(
                     Text(
                         text = buildString {
                             append(video.channelTitle)
-                            append(" · ")
-                            append(formatRelativeTime(video.publishedAtMillis))
+                            if (!isSearchResult) {
+                                append(" · ")
+                                append(formatRelativeTime(video.publishedAtMillis))
+                            }
                             if (video.lastPositionSec > 0) {
                                 append(" · 이어보기 ${formatSec(video.lastPositionSec)}")
                             }
@@ -382,42 +391,65 @@ private fun VideoFeedCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Explicit labeled actions (no mystery icons!)
+            // Thumb-friendly grouped action row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextButton(
+                OutlinedButton(
                     onClick = onEnqueue,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.PlaylistAdd,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text("큐 추가", style = MaterialTheme.typography.labelMedium)
                 }
-                TextButton(
-                    onClick = onToggleWatched,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = if (video.isWatched) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        },
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (video.isWatched) "시청 완료됨" else "완료 표시",
-                        style = MaterialTheme.typography.labelMedium
-                    )
+
+                if (isSearchResult && video.channelId.startsWith("UC")) {
+                    OutlinedButton(
+                        onClick = onSubscribe,
+                        enabled = !isSubscribed,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            if (isSubscribed) Icons.Default.CheckCircle else Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (isSubscribed) "구독 중" else "채널 구독",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onToggleWatched,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (video.isWatched) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (video.isWatched) "완료됨" else "시청 완료",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
         }
