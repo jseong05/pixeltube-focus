@@ -133,6 +133,18 @@ class PlaybackController @Inject constructor(
         _state.update { it.copy(sponsorBlockEnabled = enabled) }
     }
 
+    override fun cycleRepeatMode() {
+        _state.update { current ->
+            val all = RepeatMode.entries
+            val next = all[(all.indexOf(current.repeatMode) + 1) % all.size]
+            current.copy(repeatMode = next)
+        }
+    }
+
+    override fun toggleShuffle() {
+        _state.update { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+    }
+
     override fun startSleepTimer(minutes: Int) {
         sleepTimerJob?.cancel()
         val totalSec = (minutes * 60).coerceAtLeast(1)

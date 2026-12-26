@@ -48,6 +48,7 @@ fun StudyScreen(
     playbackState: PlaybackState,
     notesForVideo: List<VideoNote>,
     allNotes: List<VideoNote>,
+    onGoHome: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekBy: (Int) -> Unit,
     onSeekTo: (Int) -> Unit,
@@ -64,7 +65,6 @@ fun StudyScreen(
 
     val current = playbackState.currentItem
 
-    // Simple A-B repeat loop enforcement when both points are set.
     LaunchedEffect(playbackState.positionSec, loopStartSec, loopEndSec, playbackState.isPlaying) {
         val a = loopStartSec
         val b = loopEndSec
@@ -130,7 +130,7 @@ fun StudyScreen(
                                 }
                             },
                             label = {
-                                Text(loopStartSec?.let { "A:${formatSec(it)}" } ?: "A")
+                                Text(loopStartSec?.let { "시작 ${formatSec(it)}" } ?: "반복 A")
                             }
                         )
                         FilterChip(
@@ -144,13 +144,12 @@ fun StudyScreen(
                                 }
                             },
                             label = {
-                                Text(loopEndSec?.let { "B:${formatSec(it)}" } ?: "B")
+                                Text(loopEndSec?.let { "끝 ${formatSec(it)}" } ?: "반복 B")
                             }
                         )
                     }
                 }
 
-                // Speed presets
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -164,7 +163,6 @@ fun StudyScreen(
                     }
                 }
 
-                // One-tap timestamp note input
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -194,18 +192,28 @@ fun StudyScreen(
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = "STUDY MODE",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "홈에서 영상을 선택하면 여기서 타임스탬프 메모랑 A-B 구간 반복을 바로 쓸 수 있어.",
+                        text = "영상을 공부하듯 쪼개서 볼 수 있는 학습 화면이야.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "1) 홈에서 영상 카드를 눌러 재생\n2) '반복 A' → '반복 B'로 구간 반복 설정\n3) 지금 시점에 메모를 적으면 눌러서 바로 이동!",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick = onGoHome) {
+                        Text("홈에서 영상 고르기")
+                    }
                 }
             }
         }
@@ -221,45 +229,88 @@ fun StudyScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
         )
 
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(displayedNotes, key = { it.id }) { note ->
-                PixelCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shadowOffset = 3.dp,
-                    onClick = if (current != null) { { onSeekTo(note.timestampSec) } } else null
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+        if (displayedNotes.isEmpty()) {
+            // Helpful preview examples so empty state doesn't look broken!
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "예시 메모 미리보기",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ExampleNoteCard("01:24", "핵심 개념 정의 — 다시 듣기 추천")
+                ExampleNoteCard("05:10", "실습 코드 예제 시작 지점")
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(displayedNotes, key = { it.id }) { note ->
+                    PixelCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shadowOffset = 3.dp,
+                        onClick = if (current != null) { { onSeekTo(note.timestampSec) } } else null
                     ) {
-                        PixelBadge(text = formatSec(note.timestampSec))
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = note.content,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (current == null && note.videoTitle.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PixelBadge(text = formatSec(note.timestampSec))
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = note.videoTitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = note.content,
+                                    style = MaterialTheme.typography.bodyMedium
                                 )
+                                if (current == null && note.videoTitle.isNotBlank()) {
+                                    Text(
+                                        text = note.videoTitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                        }
-                        IconButton(onClick = { onDeleteNote(note.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "메모 삭제")
+                            IconButton(onClick = { onDeleteNote(note.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "메모 삭제")
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExampleNoteCard(time: String, text: String) {
+    PixelCard(
+        modifier = Modifier.fillMaxWidth(),
+        shadowOffset = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PixelBadge(
+                text = time,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

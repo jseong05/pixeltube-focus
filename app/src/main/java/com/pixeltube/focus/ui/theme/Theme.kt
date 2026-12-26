@@ -27,12 +27,17 @@ private val PixelDarkColors = darkColorScheme(
     onPrimaryContainer = Color(0xFFB5F8CE),
     secondary = Color(0xFFFFD166),
     onSecondary = Color(0xFF2B2100),
+    secondaryContainer = Color(0xFF263B2F),
+    onSecondaryContainer = Color(0xFFB5F8CE),
     background = Color(0xFF101318),
     onBackground = Color(0xFFEDF1F7),
     surface = Color(0xFF171C24),
     onSurface = Color(0xFFEDF1F7),
     surfaceVariant = Color(0xFF222936),
     onSurfaceVariant = Color(0xFFAAB4C4),
+    surfaceContainer = Color(0xFF171C24),
+    surfaceContainerHigh = Color(0xFF1E242E),
+    surfaceContainerLow = Color(0xFF13171E),
     outline = Color(0xFF3E4B63)
 )
 
@@ -43,29 +48,39 @@ private val PixelLightColors = lightColorScheme(
     onPrimaryContainer = Color(0xFF063A3A),
     secondary = Color(0xFFCC7A00),
     onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD6F1EF),
+    onSecondaryContainer = Color(0xFF0B4646),
     background = Color(0xFFF6F7F4),
     onBackground = Color(0xFF181C1C),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF181C1C),
     surfaceVariant = Color(0xFFE9EEEA),
     onSurfaceVariant = Color(0xFF4D5858),
+    surfaceContainer = Color(0xFFECEFE9),
+    surfaceContainerHigh = Color(0xFFE4E9E0),
+    surfaceContainerLow = Color(0xFFF1F4EE),
     outline = Color(0xFF2D3535)
 )
 
-// Low-saturation sepia/e-ink palette for long reading & study sessions.
+// Low-saturation sepia/e-ink palette with matched container tokens (no default lavender!).
 private val StudyPaperColors = lightColorScheme(
     primary = Color(0xFF5A6B47),
     onPrimary = Color(0xFFF8F4E8),
-    primaryContainer = Color(0xFFE2E5D3),
-    onPrimaryContainer = Color(0xFF27301C),
+    primaryContainer = Color(0xFFDFE4CC),
+    onPrimaryContainer = Color(0xFF252E1A),
     secondary = Color(0xFF9C6644),
     onSecondary = Color(0xFFFDF7F0),
+    secondaryContainer = Color(0xFFE5DFC9),
+    onSecondaryContainer = Color(0xFF2C261E),
     background = Color(0xFFF4EFE1),
     onBackground = Color(0xFF2C261E),
     surface = Color(0xFFFAF6EC),
     onSurface = Color(0xFF2C261E),
     surfaceVariant = Color(0xFFE9E1CE),
     onSurfaceVariant = Color(0xFF61584A),
+    surfaceContainer = Color(0xFFECE5D3),
+    surfaceContainerHigh = Color(0xFFE4DCC8),
+    surfaceContainerLow = Color(0xFFF1EBDC),
     outline = Color(0xFF8C806B)
 )
 
@@ -75,7 +90,6 @@ private val PixelShapes = Shapes(
     large = RoundedCornerShape(6.dp)
 )
 
-// Tip: drop Galmuri11.ttf into res/font/ and replace FontFamily.Monospace here when ready.
 val PixelDisplayFontFamily: FontFamily = FontFamily.Monospace
 
 private val PixelTypography = Typography(

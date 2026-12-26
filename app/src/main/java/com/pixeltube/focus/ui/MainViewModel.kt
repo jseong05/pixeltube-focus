@@ -7,12 +7,14 @@ import com.pixeltube.focus.data.model.ChannelGroup
 import com.pixeltube.focus.data.model.QueueItem
 import com.pixeltube.focus.data.model.VideoItem
 import com.pixeltube.focus.data.model.VideoNote
+import com.pixeltube.focus.data.remote.YouTubeSearchClient
 import com.pixeltube.focus.data.repository.AuthRepository
 import com.pixeltube.focus.data.repository.FeedRepository
 import com.pixeltube.focus.data.repository.StudyNoteRepository
 import com.pixeltube.focus.data.repository.SyncRepository
 import com.pixeltube.focus.player.PlaybackProvider
 import com.pixeltube.focus.player.PlaybackState
+import com.pixeltube.focus.player.RepeatMode
 import com.pixeltube.focus.ui.theme.AppThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +36,10 @@ data class FocusHomeUiState(
     val selectedGroupId: String? = null,
     val hideShorts: Boolean = true,
     val unwatchedOnly: Boolean = false,
+    val searchQuery: String = "",
+    val isSearchMode: Boolean = false,
+    val isSearching: Boolean = false,
+    val searchResults: List<VideoItem> = emptyList(),
     val videos: List<VideoItem> = emptyList(),
     val isRefreshing: Boolean = false,
     val statusMessage: String? = null,
@@ -45,6 +51,7 @@ data class FocusHomeUiState(
 class MainViewModel @Inject constructor(
     private val feedRepository: FeedRepository,
     private val studyNoteRepository: StudyNoteRepository,
+    private val searchClient: YouTubeSearchClient,
     private val playbackProvider: PlaybackProvider,
     private val appPreferences: AppPreferences,
     authRepository: AuthRepository,
@@ -54,6 +61,10 @@ class MainViewModel @Inject constructor(
     private val selectedGroupId = MutableStateFlow<String?>(null)
     private val hideShorts = MutableStateFlow(true)
     private val unwatchedOnly = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
+    private val isSearchMode = MutableStateFlow(false)
+    private val isSearching = MutableStateFlow(false)
+    private val searchResults = MutableStateFlow<List<VideoItem>>(emptyList())
     private val isRefreshing = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
 
@@ -70,6 +81,22 @@ class MainViewModel @Inject constructor(
         )
     }
 
+    private data class SearchUiSlice(
+        val query: String,
+        val active: Boolean,
+        val loading: Boolean,
+        val results: List<VideoItem>
+    )
+
+    private val searchSliceFlow = combine(
+        searchQuery,
+        isSearchMode,
+        isSearching,
+        searchResults
+    ) { q, active, loading, results ->
+        SearchUiSlice(q, active, loading, results)
+    }
+
     val homeState: StateFlow<FocusHomeUiState> = combine(
         feedRepository.observeGroups(),
         selectedGroupId,
@@ -78,9 +105,11 @@ class MainViewModel @Inject constructor(
         videosFlow,
         isRefreshing,
         statusMessage,
-        authRepository.accountLabel
+        authRepository.accountLabel,
+        searchSliceFlow
     ) { values ->
         @Suppress("UNCHECKED_CAST")
+        val search = values[8] as SearchUiSlice
         FocusHomeUiState(
             groups = values[0] as List<ChannelGroup>,
             selectedGroupId = values[1] as String?,
@@ -89,7 +118,11 @@ class MainViewModel @Inject constructor(
             videos = values[4] as List<VideoItem>,
             isRefreshing = values[5] as Boolean,
             statusMessage = values[6] as String?,
-            accountLabel = (values[7] as String?) ?: "로컬 모드"
+            accountLabel = (values[7] as String?) ?: "로컬 모드",
+            searchQuery = search.query,
+            isSearchMode = search.active,
+            isSearching = search.loading,
+            searchResults = search.results
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusHomeUiState())
 
@@ -137,6 +170,49 @@ class MainViewModel @Inject constructor(
         unwatchedOnly.update { !it }
     }
 
+    fun onSearchQueryChanged(query: String) {
+        searchQuery.value = query
+        if (query.isBlank()) {
+            isSearchMode.value = false
+            searchResults.value = emptyList()
+        }
+    }
+
+    fun executeSearch() {
+        val query = searchQuery.value.trim()
+        if (query.isEmpty()) {
+            clearSearch()
+            return
+        }
+        viewModelScope.launch {
+            isSearchMode.value = true
+            isSearching.value = true
+            statusMessage.value = "유튜브 검색 중: $query"
+            searchClient.search(query)
+                .onSuccess { results ->
+                    searchResults.value = results
+                    statusMessage.value = if (results.isEmpty()) {
+                        "검색 결과 없음. 키워드나 유튜브 링크를 확인해 봐!"
+                    } else {
+                        "검색 결과 ${results.size}개"
+                    }
+                }
+                .onFailure { err ->
+                    searchResults.value = emptyList()
+                    statusMessage.value = "검색 실패: ${err.message ?: "네트워크 확인"}"
+                }
+            isSearching.value = false
+        }
+    }
+
+    fun clearSearch() {
+        searchQuery.value = ""
+        isSearchMode.value = false
+        isSearching.value = false
+        searchResults.value = emptyList()
+        statusMessage.value = null
+    }
+
     fun refreshRss() {
         if (isRefreshing.value) return
         viewModelScope.launch {
@@ -177,10 +253,39 @@ class MainViewModel @Inject constructor(
         playbackProvider.loadAndPlay(item, startSec = 0)
     }
 
+    fun playNextInQueue() {
+        val q = queueState.value
+        if (q.isEmpty()) return
+        val currentId = playbackState.value.currentItem?.videoId
+        val nextItem = when {
+            playbackState.value.repeatMode == RepeatMode.ONE && currentId != null ->
+                q.firstOrNull { it.videoId == currentId } ?: q.first()
+            playbackState.value.shuffleEnabled && q.size > 1 ->
+                q.filter { it.videoId != currentId }.random()
+            else -> {
+                val idx = q.indexOfFirst { it.videoId == currentId }
+                if (idx == -1 || idx == q.lastIndex) q.first() else q[idx + 1]
+            }
+        }
+        playbackProvider.loadAndPlay(nextItem, startSec = 0)
+    }
+
+    fun playPreviousInQueue() {
+        val q = queueState.value
+        if (q.isEmpty()) return
+        val currentId = playbackState.value.currentItem?.videoId
+        val idx = q.indexOfFirst { it.videoId == currentId }
+        val prevItem = when {
+            idx <= 0 -> q.last()
+            else -> q[idx - 1]
+        }
+        playbackProvider.loadAndPlay(prevItem, startSec = 0)
+    }
+
     fun enqueue(video: VideoItem) {
         viewModelScope.launch {
             feedRepository.enqueue(video)
-            statusMessage.value = "음악 큐에 추가됨"
+            statusMessage.value = "음악/큐에 추가됨: ${video.title.take(18)}"
         }
     }
 
@@ -229,6 +334,8 @@ class MainViewModel @Inject constructor(
     fun toggleSponsorBlock() {
         playbackProvider.setSponsorBlockEnabled(!playbackState.value.sponsorBlockEnabled)
     }
+    fun cycleRepeatMode() = playbackProvider.cycleRepeatMode()
+    fun toggleShuffle() = playbackProvider.toggleShuffle()
     fun startSleepTimer(minutes: Int) = playbackProvider.startSleepTimer(minutes)
     fun cancelSleepTimer() = playbackProvider.cancelSleepTimer()
     fun onEnginePlayingChanged(isPlaying: Boolean) = playbackProvider.onEnginePlayingChanged(isPlaying)
