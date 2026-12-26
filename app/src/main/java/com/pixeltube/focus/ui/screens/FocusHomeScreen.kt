@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -43,10 +45,16 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.pixeltube.focus.data.model.VideoItem
 import com.pixeltube.focus.ui.FocusHomeUiState
+import com.pixeltube.focus.ui.components.PixelBadge
+import com.pixeltube.focus.ui.components.PixelCard
+import com.pixeltube.focus.ui.theme.AppThemeMode
 
 @Composable
 fun FocusHomeScreen(
     state: FocusHomeUiState,
+    currentTheme: AppThemeMode,
+    onCycleTheme: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     onSelectGroup: (String?) -> Unit,
     onToggleHideShorts: () -> Unit,
     onToggleUnwatchedOnly: () -> Unit,
@@ -69,11 +77,17 @@ fun FocusHomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(
-                    text = "FOCUS FEED",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "FOCUS FEED",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    PixelBadge(text = currentTheme.label)
+                }
                 Text(
                     text = state.accountLabel,
                     style = MaterialTheme.typography.labelMedium,
@@ -81,6 +95,12 @@ fun FocusHomeScreen(
                 )
             }
             Row {
+                IconButton(onClick = onCycleTheme) {
+                    Icon(Icons.Default.Palette, contentDescription = "테마 전환")
+                }
+                IconButton(onClick = onReplayOnboarding) {
+                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "온보딩 다시 보기")
+                }
                 IconButton(onClick = { showAddDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "채널 추가")
                 }
@@ -189,13 +209,10 @@ private fun VideoFeedCard(
     onEnqueue: () -> Unit,
     onToggleWatched: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onPlay),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+    PixelCard(
+        modifier = Modifier.fillMaxWidth(),
+        shadowOffset = 3.dp,
+        onClick = onPlay
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -237,7 +254,7 @@ private fun VideoFeedCard(
             }
             Column {
                 IconButton(onClick = onEnqueue) {
-                    Icon(Icons.Default.PlaylistAdd, contentDescription = "큐 추가")
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "큐 추가")
                 }
                 IconButton(onClick = onToggleWatched) {
                     Icon(

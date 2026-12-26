@@ -49,7 +49,7 @@ object AppModule {
             context,
             AppDatabase::class.java,
             "pixeltube_focus.db"
-        ).build()
+        ).addMigrations(AppDatabase.MIGRATION_1_2).build()
 
     @Provides
     fun provideChannelGroupDao(db: AppDatabase): ChannelGroupDao = db.channelGroupDao()
@@ -62,6 +62,10 @@ object AppModule {
 
     @Provides
     fun provideQueueDao(db: AppDatabase): QueueDao = db.queueDao()
+
+    @Provides
+    fun provideVideoNoteDao(db: AppDatabase): com.pixeltube.focus.data.local.VideoNoteDao =
+        db.videoNoteDao()
 }
 
 @Module

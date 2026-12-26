@@ -2,21 +2,28 @@ package com.pixeltube.focus.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixeltube.focus.data.local.AppPreferences
 import com.pixeltube.focus.data.model.ChannelGroup
 import com.pixeltube.focus.data.model.QueueItem
 import com.pixeltube.focus.data.model.VideoItem
+import com.pixeltube.focus.data.model.VideoNote
 import com.pixeltube.focus.data.repository.AuthRepository
 import com.pixeltube.focus.data.repository.FeedRepository
+import com.pixeltube.focus.data.repository.StudyNoteRepository
 import com.pixeltube.focus.data.repository.SyncRepository
 import com.pixeltube.focus.player.PlaybackProvider
 import com.pixeltube.focus.player.PlaybackState
+import com.pixeltube.focus.ui.theme.AppThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,7 +44,9 @@ data class FocusHomeUiState(
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val feedRepository: FeedRepository,
+    private val studyNoteRepository: StudyNoteRepository,
     private val playbackProvider: PlaybackProvider,
+    private val appPreferences: AppPreferences,
     authRepository: AuthRepository,
     private val syncRepository: SyncRepository
 ) : ViewModel() {
@@ -47,6 +56,9 @@ class MainViewModel @Inject constructor(
     private val unwatchedOnly = MutableStateFlow(false)
     private val isRefreshing = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
+
+    val onboardingCompleted: StateFlow<Boolean> = appPreferences.onboardingCompleted
+    val themeMode: StateFlow<AppThemeMode> = appPreferences.themeMode
 
     private val videosFlow = combine(selectedGroupId, hideShorts, unwatchedOnly) { group, noShorts, unwatched ->
         Triple(group, noShorts, unwatched)
@@ -86,10 +98,31 @@ class MainViewModel @Inject constructor(
 
     val playbackState: StateFlow<PlaybackState> = playbackProvider.state
 
+    val notesForCurrentVideo: StateFlow<List<VideoNote>> = playbackState
+        .map { it.currentItem?.videoId }
+        .distinctUntilChanged()
+        .flatMapLatest { videoId ->
+            if (videoId == null) flowOf(emptyList())
+            else studyNoteRepository.observeNotesForVideo(videoId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allNotes: StateFlow<List<VideoNote>> = studyNoteRepository.observeAllNotes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     init {
         viewModelScope.launch {
             feedRepository.seedDefaultsIfEmpty()
         }
+    }
+
+    fun completeOnboarding() = appPreferences.completeOnboarding()
+    fun resetOnboarding() = appPreferences.resetOnboarding()
+    fun setThemeMode(mode: AppThemeMode) = appPreferences.setThemeMode(mode)
+    fun cycleThemeMode() {
+        val all = AppThemeMode.entries
+        val next = all[(all.indexOf(themeMode.value) + 1) % all.size]
+        appPreferences.setThemeMode(next)
     }
 
     fun selectGroup(groupId: String?) {
@@ -169,7 +202,26 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun addStudyNote(content: String, timestampSec: Int) {
+        val current = playbackState.value.currentItem ?: return
+        viewModelScope.launch {
+            studyNoteRepository.addNote(
+                videoId = current.videoId,
+                videoTitle = current.title,
+                timestampSec = timestampSec,
+                content = content
+            )
+        }
+    }
+
+    fun deleteStudyNote(noteId: Long) {
+        viewModelScope.launch {
+            studyNoteRepository.deleteNote(noteId)
+        }
+    }
+
     fun togglePlayPause() = playbackProvider.togglePlayPause()
+    fun seekTo(sec: Int) = playbackProvider.seekTo(sec)
     fun seekBy(deltaSec: Int) {
         playbackProvider.seekTo(playbackState.value.positionSec + deltaSec)
     }

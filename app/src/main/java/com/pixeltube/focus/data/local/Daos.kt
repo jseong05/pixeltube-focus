@@ -84,3 +84,18 @@ interface QueueDao {
     @Query("DELETE FROM queue_items")
     suspend fun clear()
 }
+
+@Dao
+interface VideoNoteDao {
+    @Query("SELECT * FROM video_notes WHERE videoId = :videoId ORDER BY timestampSec ASC, createdAtMillis ASC")
+    fun observeForVideo(videoId: String): Flow<List<VideoNoteEntity>>
+
+    @Query("SELECT * FROM video_notes ORDER BY createdAtMillis DESC")
+    fun observeAll(): Flow<List<VideoNoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(note: VideoNoteEntity)
+
+    @Query("DELETE FROM video_notes WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

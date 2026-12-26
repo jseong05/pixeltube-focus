@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material3.FilterChip
@@ -50,6 +51,7 @@ fun MusicQueueScreen(
     onPlayQueueItem: (QueueItem) -> Unit,
     onRemoveFromQueue: (String) -> Unit,
     onClearQueue: () -> Unit,
+    onEnterPip: () -> Unit,
     onEnginePlayingChanged: (Boolean) -> Unit,
     onEnginePositionChanged: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
@@ -111,6 +113,9 @@ fun MusicQueueScreen(
                     }
                     IconButton(onClick = { onSeekBy(10) }) {
                         Icon(Icons.Default.Forward10, contentDescription = "+10초")
+                    }
+                    IconButton(onClick = onEnterPip) {
+                        Icon(Icons.Default.PictureInPictureAlt, contentDescription = "PiP 모드")
                     }
                 }
 

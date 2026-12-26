@@ -41,3 +41,12 @@ data class QueueItem(
     val thumbnailUrl: String,
     val orderIndex: Int
 )
+
+data class VideoNote(
+    val id: Long,
+    val videoId: String,
+    val videoTitle: String,
+    val timestampSec: Int,
+    val content: String,
+    val createdAtMillis: Long
+)

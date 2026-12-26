@@ -43,3 +43,13 @@ data class QueueItemEntity(
     val thumbnailUrl: String,
     val orderIndex: Int
 )
+
+@Entity(tableName = "video_notes")
+data class VideoNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val videoId: String,
+    val videoTitle: String,
+    val timestampSec: Int,
+    val content: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
